@@ -15,6 +15,8 @@ GitHub **template** companion to Mimir playbook **Operations Datalake in AWS** (
 
 If `ci: gitlab_ci`, copy [`.gitlab-ci.yml.example`](.gitlab-ci.yml.example) to `.gitlab-ci.yml` — do not also run GitHub Actions deploy against the same account.
 
+For GitHub projects without delivery conventions, [initialize the project source rules](docs/delivery-source-onboarding.md). If there is pre-cutover work, [reconstruct and ingest a historical snapshot](docs/delivery-history-snapshot.md) alongside the existing event feed.
+
 ## Pins (do not relax)
 
 - S3 SSE-KMS **and** `bucket_key_enabled=True` (S3 Bucket Keys).

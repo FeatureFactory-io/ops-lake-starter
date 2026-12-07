@@ -1,0 +1,35 @@
+name: Delivery data
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review]
+permissions:
+  issues: read
+jobs:
+  check:
+    name: Issue link and commit subject
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      # Read PR metadata only. This job never checks out or runs PR code.
+      - run: |
+          set -euo pipefail
+          subject='^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\([a-z0-9][a-z0-9._/-]*\))?: [^[:space:]].*'
+          link='^(Closes|Refs) #([1-9][0-9]*)[[:blank:]]*$'
+          [[ "$PR_TITLE" =~ $subject ]] || { echo 'Use type(scope): subject in the PR title'; exit 1; }
+          found=false
+          while IFS= read -r line; do
+            if [[ "${line%$'\r'}" =~ $link ]]; then
+              issue=${BASH_REMATCH[2]}
+              gh api "repos/$GITHUB_REPOSITORY/issues/$issue" |
+                jq -e 'has("pull_request") | not' >/dev/null ||
+                { echo "Use a real issue for #$issue"; exit 1; }
+              labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$issue/labels" --paginate --slurp |
+                jq '[.[][] | .name | select(. == "feature" or . == "bug" or . == "chore")] | length')
+              [[ "$labels" == 1 ]] || { echo "Issue #$issue needs one of feature, bug, chore"; exit 1; }
+              found=true
+            fi
+          done <<< "$PR_BODY"
+          [[ "$found" == true ]] || { echo 'Add Closes #123 or Refs #123 on its own line'; exit 1; }

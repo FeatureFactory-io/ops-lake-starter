@@ -1,0 +1,10 @@
+name: Work item
+description: Record a feature, bug or maintenance item before implementation.
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: State what should change and how to tell it is done. Before implementation, assign exactly one of feature, bug or chore.
+    validations:
+      required: true
