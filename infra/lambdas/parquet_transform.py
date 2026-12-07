@@ -3,7 +3,7 @@
 import json
 import logging
 import os
-import uuid
+from hashlib import sha256
 from datetime import datetime, timezone
 from io import BytesIO
 from urllib.parse import unquote_plus
@@ -64,13 +64,18 @@ def _handle_record(record: dict) -> int:
         raw_text = obj["Body"].read().decode("utf-8") or "{}"
         payload = json.loads(raw_text)
         table = _table_for(payload, src_key)
-        row = _normalize_row(payload, table)
-        now = datetime.now(timezone.utc)
+        envelopes = _event_envelopes(payload, table)
+        if not envelopes:
+            continue
+        rows = [_normalize_row(envelope, table) for envelope in envelopes]
+        partition = src_key.split("/")[1:4]
+        date = "-".join(partition) if len(partition) == 3 else datetime.now(timezone.utc).date().isoformat()
+        object_id = sha256(src_key.encode()).hexdigest()
         dest_key = (
-            f"{table}/source=github/dt={now:%Y-%m-%d}/part-{uuid.uuid4()}.parquet"
+            f"{table}/source=github/dt={date}/part-{object_id}.parquet"
         )
         dest_bucket = os.environ["CURATED_BUCKET"]
-        parquet_bytes = _to_parquet_bytes([row])
+        parquet_bytes = _to_parquet_bytes(rows)
         _s3_client().put_object(Bucket=dest_bucket, Key=dest_key, Body=parquet_bytes)
         logger.info(
             "wrote s3://%s/%s table=%s from s3://%s/%s",
@@ -84,6 +89,32 @@ def _handle_record(record: dict) -> int:
     return 0
 
 
+def _event_envelopes(event: dict, table: str) -> list[dict]:
+    if event.get("backfill") or event.get("source") == "github_projects_poll":
+        return [event]
+    repo = event.get("repository", {}).get("name")
+    if table == "github_commits":
+        return [
+            {"repo": repo, "payload": {
+                "sha": commit["id"],
+                "commit": {
+                    "message": commit.get("message"),
+                    "author": {**commit.get("author", {}), "date": commit["timestamp"]},
+                },
+            }}
+            for commit in event.get("commits", [])
+        ]
+    entity_key = {
+        "github_issues": "issue",
+        "github_pull_requests": "pull_request",
+        "github_workflow_runs": "workflow_run",
+        "github_project_items": "projects_v2_item",
+    }[table]
+    if entity_key not in event:
+        return []
+    return [{"repo": repo, "payload": event[entity_key]}]
+
+
 def _normalize_row(payload: dict, table: str) -> dict:
     inner = payload.get("payload", payload)
     # source is an S3 partition key (source=github/); omit from Parquet body.
@@ -91,8 +122,11 @@ def _normalize_row(payload: dict, table: str) -> dict:
         "table": table,
         "event_id": str(inner.get("id", inner.get("sha", inner.get("number", "unknown")))),
         "repo": inner.get("repository", {}).get("name") or payload.get("repo"),
-        "created_at": inner.get("created_at") or inner.get("updated_at"),
-        "raw_json": json.dumps(payload)[:8000],
+        "created_at": (
+            inner.get("updated_at") or inner.get("created_at")
+            or inner.get("commit", {}).get("author", {}).get("date")
+        ),
+        "raw_json": json.dumps(payload),
     }
 
 
@@ -119,7 +153,7 @@ def _table_for(payload: dict, src_key: str) -> str:
         }.get(kind, "github_issues")
     if payload.get("source") == "github_projects_poll":
         return EVENT_TO_TABLE["projects_v2_item"]
-    if payload.get("commits"):
+    if "commits" in payload:
         return EVENT_TO_TABLE["push"]
     if payload.get("pull_request"):
         return EVENT_TO_TABLE["pull_request"]

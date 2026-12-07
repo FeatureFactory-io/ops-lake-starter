@@ -82,13 +82,11 @@ def is_feature_issue(title: str, labels_json: str) -> bool:
     :return: True when feature-type. Example: True
     """
     names = _parse_label_names(labels_json)
-    if names & {"feature", "enhancement", "status-done"}:
+    if names & {"feature", "enhancement"}:
         return True
-    if _title_signals_feature_work(title):
-        return True
-    if "bug" in names:
+    if names & {"bug", "chore"}:
         return False
-    return False
+    return "status-done" in names or _title_signals_feature_work(title)
 
 
 def compute_phase_hours(row: pd.Series) -> PhaseHours | None:
