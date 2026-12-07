@@ -276,7 +276,11 @@ issue_pr_links AS (
   LEFT JOIN prs p
     ON i.repo = p.repo
    AND (
-     regexp_extract(p.body, '(?i)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#([0-9]+)', 1) = i.issue_number
+     regexp_like(p.body, concat(
+       '(?im)^(?:closes?|closed|fix(?:e[sd])?|resolve[sd]?|refs)[ \\t]+#',
+       i.issue_number, '[ \\t\\r]*$'
+     ))
+     OR regexp_extract(p.body, '(?i)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#([0-9]+)', 1) = i.issue_number
      OR regexp_extract(p.body, '#([0-9]+)', 1) = i.issue_number
    )
   GROUP BY i.repo, i.issue_number, i.title, i.labels_json, i.opened_at, i.closed_at
