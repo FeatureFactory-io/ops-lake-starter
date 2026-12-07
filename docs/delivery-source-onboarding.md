@@ -6,7 +6,7 @@ Use this recipe for GitHub Issues, GitHub PRs and GitHub Actions. For an Edda re
 
 | Signal | Rule |
 | --- | --- |
-| Issue opened | Create the issue before implementation. Use exactly one of `feature`, `bug`, `chore`. Keep other product and status labels as needed. `enhancement` is a recognized legacy feature alias. |
+| Issue opened | Create the issue before implementation. Use exactly one of `feature`, `bug`, `chore`. Keep other product and status labels as needed. `enhancement` is a legacy feature alias used in analysis. Add `feature` to an older issue that only has `enhancement` before linking it to a new PR. |
 | Issue to PR | Same-repo issues. One `Closes #123` line per issue finished by the PR. For earlier PRs, use `Refs #123` on its own line. |
 | Integrated change | Protect the default branch and use squash merge. Use `type(scope): subject` or `type: subject`. Set squash commit title to the PR title and keep that title when merging. |
 | Test, Sec and Ops | Give the workflows you actually use stable distinct names, including a dedicated scan or deploy workflow if you want its run duration. Record the meaning and environment of each name. Use a version tag on shipped commits if the project publishes versions. |
@@ -19,7 +19,7 @@ Copy these files from the **lake starter** into the **project repo**. When there
 | `pull_request_template.md` | `.github/pull_request_template.md` |
 | `delivery-data.yml` | `.github/workflows/delivery-data.yml` |
 
-From the project checkout, run `gh label create feature --force`, `gh label create bug --force`, and `gh label create chore --force` if the corresponding labels are missing. In GitHub **Settings → General → Pull Requests**, allow squash as the project's merge strategy and set **Default commit message → Pull request title**. In **Settings → Rules → Rulesets** (or **Branches → Branch protection**), require PRs and the **Issue link and commit subject** check on the default branch once it has run in a test PR. A GitHub plan that does not support enforcing this on the repo needs a documented manual check at merge.
+From the project checkout, run `gh label create feature`, `gh label create bug`, and `gh label create chore` if the corresponding labels are missing. In GitHub **Settings → General → Pull Requests**, allow squash as the project's merge strategy and set **Default commit message → Pull request title**. In **Settings → Rules → Rulesets** (or **Branches → Branch protection**), require PRs and the **Issue link and commit subject** check on the default branch once it has run in a test PR. If the GitHub plan cannot enforce it, name the merge reviewer who will verify the same inputs manually before each merge.
 
 Record in the project repo at `docs/delivery-data.md`: repository slug, default branch, UTC cutover timestamp, issue labels and legacy mappings, link syntax, merge strategy, relevant CI workflow names and environment, version-tag convention, and the owner of the rules. Set cutover after the rules are active. Record any overlapping open issue as an ordinary source issue by its existing repository and number.
 

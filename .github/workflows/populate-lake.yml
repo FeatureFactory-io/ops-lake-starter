@@ -35,12 +35,13 @@ jobs:
           # shellcheck disable=SC1091
           source /tmp/ops_contract.env
           set +a
-          for table in $(aws glue get-tables --database-name "$ATHENA_DATABASE" \
-            --query 'TableList[*].Name' --output text); do
-            echo "Deleting glue table $table"
-            aws glue delete-table --database-name "$ATHENA_DATABASE" --name "$table"
-          done
+          tables=$(aws glue get-tables --database-name "$ATHENA_DATABASE" \
+            --query 'TableList[*].Name' --output text)
           for view in $VIEWS; do
+            if [[ -n "$tables" ]] && grep -qwF "$view" <<< "$tables"; then
+              echo "Deleting managed Glue table $view"
+              aws glue delete-table --database-name "$ATHENA_DATABASE" --name "$view"
+            fi
             aws s3 rm "s3://${CURATED_BUCKET}/${view}/" --recursive || true
           done
 
